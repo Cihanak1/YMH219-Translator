@@ -253,7 +253,7 @@ public partial class Form1 : Form
             _iptalKaynagi = null;
             _ceviriDevamEdiyor = false;
 
-            if (!IsDisposed)
+            if (!IsDisposed && !Disposing)
             {
                 CeviriDurumunuAyarla(false);
             }
