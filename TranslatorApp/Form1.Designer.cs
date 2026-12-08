@@ -2,7 +2,7 @@
 
 partial class Form1
 {
-    private System.ComponentModel.IContainer? components = null;
+    private System.ComponentModel.IContainer components = null!;
 
     private TableLayoutPanel tblAnaDuzen = null!;
     private TableLayoutPanel tblUstBar = null!;
@@ -145,6 +145,7 @@ partial class Form1
         btnDilDegistir.TabIndex = 2;
         btnDilDegistir.Text = "Dilleri Değiştir";
         btnDilDegistir.UseVisualStyleBackColor = true;
+        btnDilDegistir.Click += btnDilDegistir_Click;
 
         // lblHedefDil
         lblHedefDil.Anchor = AnchorStyles.Left;
