@@ -203,6 +203,7 @@ partial class Form1
         txtKaynakMetin.Name = "txtKaynakMetin";
         txtKaynakMetin.ScrollBars = ScrollBars.Vertical;
         txtKaynakMetin.TabIndex = 2;
+        txtKaynakMetin.TextChanged += txtKaynakMetin_TextChanged;
 
         // txtCeviri
         txtCeviri.Dock = DockStyle.Fill;
