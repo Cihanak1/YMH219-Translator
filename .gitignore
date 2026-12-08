@@ -1,0 +1,32 @@
+# Derleme ciktilari
+bin/
+obj/
+
+# Visual Studio dosyalari
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Ortam ve kisisel ayar dosyalari
+.env
+.env.*
+appsettings.local.json
+*.local.json
+kullanici_ayarlari.json
+
+# Ceviri gecmisi dosyalari
+gecmis.json
+*gecmis*.json
+history.json
+
+# Gecici test dosyalari
+*.tmp
+*.temp
+*.log
+temp/
+test-output/
+
+# Proje durum dosyasi
+PROJECT_STATE.md
