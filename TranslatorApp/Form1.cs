@@ -2,6 +2,8 @@ namespace TranslatorApp;
 
 public partial class Form1 : Form
 {
+    private readonly CeviriServisi _ceviriServisi = new();
+
     private readonly List<Dil> _diller = new()
     {
         new Dil("Türkçe", "tr"),
@@ -61,5 +63,61 @@ public partial class Form1 : Form
 
         DilSec(cmbKaynakDil, eskiHedefKod);
         DilSec(cmbHedefDil, eskiKaynakKod);
+    }
+
+    private async void btnCevir_Click(object? sender, EventArgs e)
+    {
+        if (cmbKaynakDil.SelectedItem is not Dil kaynakDil || cmbHedefDil.SelectedItem is not Dil hedefDil)
+        {
+            return;
+        }
+
+        string kaynakMetin = txtKaynakMetin.Text.Trim();
+        if (string.IsNullOrWhiteSpace(kaynakMetin))
+        {
+            return;
+        }
+
+        CeviriDurumunuAyarla(true);
+
+        try
+        {
+            string sonuc = await _ceviriServisi.CevirAsync(
+                kaynakMetin,
+                kaynakDil.Kod,
+                hedefDil.Kod,
+                CancellationToken.None);
+
+            txtCeviri.Text = sonuc;
+            lblDurum.Text = "Çeviri tamamlandı.";
+        }
+        catch (Exception ex)
+        {
+            lblDurum.Text = "Çeviri sırasında hata oluştu.";
+            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            CeviriDurumunuAyarla(false);
+        }
+    }
+
+    private void CeviriDurumunuAyarla(bool ceviriYapiliyor)
+    {
+        btnCevir.Enabled = !ceviriYapiliyor;
+        btnIptal.Enabled = ceviriYapiliyor;
+        cmbKaynakDil.Enabled = !ceviriYapiliyor;
+        cmbHedefDil.Enabled = !ceviriYapiliyor;
+        btnDilDegistir.Enabled = !ceviriYapiliyor;
+        btnTemizle.Enabled = !ceviriYapiliyor;
+        txtKaynakMetin.ReadOnly = ceviriYapiliyor;
+
+        progressBar1.Visible = ceviriYapiliyor;
+        progressBar1.Style = ceviriYapiliyor ? ProgressBarStyle.Marquee : ProgressBarStyle.Blocks;
+
+        if (ceviriYapiliyor)
+        {
+            lblDurum.Text = "Çeviri yapılıyor...";
+        }
     }
 }
