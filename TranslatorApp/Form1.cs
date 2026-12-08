@@ -1,5 +1,6 @@
 using System.Net.NetworkInformation;
 using System.Text;
+using System.Text.Json;
 
 namespace TranslatorApp;
 
@@ -8,8 +9,11 @@ public partial class Form1 : Form
     private const int MaksimumUtf8Bayt = 500;
 
     private readonly CeviriServisi _ceviriServisi = new();
+    private readonly List<CeviriKaydi> _gecmis = new();
+    private readonly string _gecmisDosyaYolu;
     private CancellationTokenSource? _iptalKaynagi;
     private bool _ceviriDevamEdiyor;
+    private bool _bozukGecmisDosyasiVar;
 
     private readonly List<Dil> _diller = new()
     {
@@ -26,8 +30,15 @@ public partial class Form1 : Form
     public Form1()
     {
         InitializeComponent();
+
+        string uygulamaKlasoru = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "TranslatorApp");
+        _gecmisDosyaYolu = Path.Combine(uygulamaKlasoru, "gecmis.json");
+
         DilleriYukle();
         BaytSayisiniGuncelle();
+        GecmisiYukle();
     }
 
     private void DilleriYukle()
@@ -47,11 +58,13 @@ public partial class Form1 : Form
         DilSec(cmbHedefDil, "en");
     }
 
-    private void DilSec(ComboBox comboBox, string dilKodu)
+    private void DilSec(ComboBox comboBox, string dilKoduVeyaAdi)
     {
         for (int i = 0; i < comboBox.Items.Count; i++)
         {
-            if (comboBox.Items[i] is Dil dil && dil.Kod == dilKodu)
+            if (comboBox.Items[i] is Dil dil &&
+                (dil.Kod.Equals(dilKoduVeyaAdi, StringComparison.OrdinalIgnoreCase) ||
+                 dil.Ad.Equals(dilKoduVeyaAdi, StringComparison.OrdinalIgnoreCase)))
             {
                 comboBox.SelectedIndex = i;
                 return;
@@ -179,6 +192,15 @@ public partial class Form1 : Form
                 _iptalKaynagi.Token);
 
             txtCeviri.Text = sonuc;
+            GecmiseEkle(new CeviriKaydi
+            {
+                KaynakDil = kaynakDil.Ad,
+                HedefDil = hedefDil.Ad,
+                KaynakMetin = kaynakMetin,
+                CevrilenMetin = sonuc,
+                Tarih = DateTime.Now
+            });
+
             lblDurum.Text = "Çeviri tamamlandı.";
         }
         catch (OperationCanceledException)
@@ -235,6 +257,150 @@ public partial class Form1 : Form
             {
                 CeviriDurumunuAyarla(false);
             }
+        }
+    }
+
+    private void GecmiseEkle(CeviriKaydi kayit)
+    {
+        _gecmis.Insert(0, kayit);
+        lstGecmis.Items.Insert(0, kayit);
+    }
+
+    private void lstGecmis_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (_ceviriDevamEdiyor)
+        {
+            return;
+        }
+
+        if (lstGecmis.SelectedItem is not CeviriKaydi kayit)
+        {
+            return;
+        }
+
+        // Gecmis secimi yeni API istegi gondermez, kayitli bilgileri geri yukler
+        DilSec(cmbKaynakDil, kayit.KaynakDil);
+        DilSec(cmbHedefDil, kayit.HedefDil);
+        txtKaynakMetin.Text = kayit.KaynakMetin;
+        txtCeviri.Text = kayit.CevrilenMetin;
+        lblDurum.Text = "Geçmiş kaydı yüklendi.";
+    }
+
+    private void btnGecmisiKaydet_Click(object? sender, EventArgs e)
+    {
+        if (_bozukGecmisDosyasiVar)
+        {
+            DialogResult onay = MessageBox.Show(
+                "Mevcut yerel geçmiş dosyası bozuk olduğu için yüklenememişti. Üzerine mevcut geçmişi kaydetmek istiyor musunuz?",
+                "Bozuk Geçmiş Dosyası",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+
+            if (onay != DialogResult.Yes)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            string? klasor = Path.GetDirectoryName(_gecmisDosyaYolu);
+            if (!string.IsNullOrEmpty(klasor))
+            {
+                Directory.CreateDirectory(klasor);
+            }
+
+            JsonSerializerOptions ayarlar = new() { WriteIndented = true };
+            string json = JsonSerializer.Serialize(_gecmis, ayarlar);
+            File.WriteAllText(_gecmisDosyaYolu, json, Encoding.UTF8);
+
+            _bozukGecmisDosyasiVar = false;
+            lblDurum.Text = "Çeviri geçmişi yerel dosyaya kaydedildi.";
+        }
+        catch (Exception)
+        {
+            MessageBox.Show(
+                "Çeviri geçmişi dosyaya kaydedilemedi.",
+                "Kaydetme Hatası",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+    }
+
+    private void btnGecmisiTemizle_Click(object? sender, EventArgs e)
+    {
+        DialogResult onay = MessageBox.Show(
+            "Tüm çeviri geçmişini ve kaydedilmiş yerel geçmiş dosyasını temizlemek istiyor musunuz?",
+            "Geçmişi Temizle",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (onay != DialogResult.Yes)
+        {
+            return;
+        }
+
+        _gecmis.Clear();
+        lstGecmis.Items.Clear();
+
+        try
+        {
+            if (File.Exists(_gecmisDosyaYolu))
+            {
+                File.Delete(_gecmisDosyaYolu);
+            }
+
+            _bozukGecmisDosyasiVar = false;
+            lblDurum.Text = "Çeviri geçmişi temizlendi.";
+        }
+        catch (Exception)
+        {
+            MessageBox.Show(
+                "Ekrandaki geçmiş temizlendi ancak yerel geçmiş dosyası silinemedi.",
+                "Dosya Hatası",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+    }
+
+    private void GecmisiYukle()
+    {
+        if (!File.Exists(_gecmisDosyaYolu))
+        {
+            return;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(_gecmisDosyaYolu, Encoding.UTF8);
+            List<CeviriKaydi>? yuklenenler = JsonSerializer.Deserialize<List<CeviriKaydi>>(json);
+
+            if (yuklenenler == null)
+            {
+                _bozukGecmisDosyasiVar = true;
+                lblDurum.Text = "Geçmiş dosyası okunamadı.";
+                return;
+            }
+
+            _gecmis.Clear();
+            lstGecmis.Items.Clear();
+
+            foreach (CeviriKaydi kayit in yuklenenler)
+            {
+                _gecmis.Add(kayit);
+                lstGecmis.Items.Add(kayit);
+            }
+
+            if (_gecmis.Count > 0)
+            {
+                lblDurum.Text = $"{_gecmis.Count} geçmiş kaydı yüklendi.";
+            }
+        }
+        catch (Exception)
+        {
+            // Bozuk gecmis dosyasi uygulamayi cokertmez ve sessizce ezilmez
+            _bozukGecmisDosyasiVar = true;
+            lblDurum.Text = "Yerel geçmiş dosyası bozuk olduğu için yüklenemedi.";
         }
     }
 

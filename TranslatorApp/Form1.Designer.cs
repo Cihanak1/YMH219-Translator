@@ -317,6 +317,7 @@ partial class Form1
         lstGecmis.Margin = new Padding(0, 0, 8, 0);
         lstGecmis.Name = "lstGecmis";
         lstGecmis.TabIndex = 0;
+        lstGecmis.SelectedIndexChanged += lstGecmis_SelectedIndexChanged;
 
         // flpGecmisButonlar
         flpGecmisButonlar.Controls.Add(btnGecmisiKaydet);
@@ -334,6 +335,7 @@ partial class Form1
         btnGecmisiKaydet.TabIndex = 0;
         btnGecmisiKaydet.Text = "Geçmişi Kaydet";
         btnGecmisiKaydet.UseVisualStyleBackColor = true;
+        btnGecmisiKaydet.Click += btnGecmisiKaydet_Click;
 
         // btnGecmisiTemizle
         btnGecmisiTemizle.Margin = new Padding(0, 0, 0, 6);
@@ -342,6 +344,7 @@ partial class Form1
         btnGecmisiTemizle.TabIndex = 1;
         btnGecmisiTemizle.Text = "Geçmişi Temizle";
         btnGecmisiTemizle.UseVisualStyleBackColor = true;
+        btnGecmisiTemizle.Click += btnGecmisiTemizle_Click;
 
         // statusStrip1
         statusStrip1.Items.AddRange(new ToolStripItem[] { lblDurum });
