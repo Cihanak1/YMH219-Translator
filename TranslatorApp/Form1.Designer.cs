@@ -259,6 +259,7 @@ partial class Form1
         btnIptal.TabIndex = 1;
         btnIptal.Text = "İptal";
         btnIptal.UseVisualStyleBackColor = true;
+        btnIptal.Click += btnIptal_Click;
 
         // btnTemizle
         btnTemizle.Margin = new Padding(0, 3, 8, 3);
@@ -267,6 +268,7 @@ partial class Form1
         btnTemizle.TabIndex = 2;
         btnTemizle.Text = "Temizle";
         btnTemizle.UseVisualStyleBackColor = true;
+        btnTemizle.Click += btnTemizle_Click;
 
         // btnKopyala
         btnKopyala.Margin = new Padding(0, 3, 14, 3);
@@ -275,6 +277,7 @@ partial class Form1
         btnKopyala.TabIndex = 3;
         btnKopyala.Text = "Kopyala";
         btnKopyala.UseVisualStyleBackColor = true;
+        btnKopyala.Click += btnKopyala_Click;
 
         // progressBar1
         progressBar1.Margin = new Padding(4, 6, 0, 3);
@@ -359,10 +362,13 @@ partial class Form1
         ClientSize = new Size(850, 600);
         Controls.Add(tblAnaDuzen);
         Controls.Add(statusStrip1);
+        KeyPreview = true;
         MinimumSize = new Size(760, 540);
         Name = "Form1";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Çok Dilli Sözlük ve Çeviri";
+        FormClosing += Form1_FormClosing;
+        KeyDown += Form1_KeyDown;
 
         tblAnaDuzen.ResumeLayout(false);
         tblUstBar.ResumeLayout(false);

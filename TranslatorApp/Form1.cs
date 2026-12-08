@@ -8,6 +8,8 @@ public partial class Form1 : Form
     private const int MaksimumUtf8Bayt = 500;
 
     private readonly CeviriServisi _ceviriServisi = new();
+    private CancellationTokenSource? _iptalKaynagi;
+    private bool _ceviriDevamEdiyor;
 
     private readonly List<Dil> _diller = new()
     {
@@ -73,6 +75,11 @@ public partial class Form1 : Form
 
     private void btnDilDegistir_Click(object? sender, EventArgs e)
     {
+        if (_ceviriDevamEdiyor)
+        {
+            return;
+        }
+
         if (cmbKaynakDil.SelectedItem is not Dil kaynak || cmbHedefDil.SelectedItem is not Dil hedef)
         {
             return;
@@ -83,10 +90,28 @@ public partial class Form1 : Form
 
         DilSec(cmbKaynakDil, eskiHedefKod);
         DilSec(cmbHedefDil, eskiKaynakKod);
+
+        // Mevcut basarili bir ceviri varsa yeni kaynak metin olarak aktar
+        if (!string.IsNullOrWhiteSpace(txtCeviri.Text))
+        {
+            txtKaynakMetin.Text = txtCeviri.Text;
+            txtCeviri.Clear();
+            lblDurum.Text = "Diller değiştirildi.";
+        }
     }
 
     private async void btnCevir_Click(object? sender, EventArgs e)
     {
+        await CeviriyiBaslatAsync();
+    }
+
+    private async Task CeviriyiBaslatAsync()
+    {
+        if (_ceviriDevamEdiyor)
+        {
+            return;
+        }
+
         if (cmbKaynakDil.SelectedItem is not Dil kaynakDil || cmbHedefDil.SelectedItem is not Dil hedefDil)
         {
             MessageBox.Show(
@@ -141,6 +166,8 @@ public partial class Form1 : Form
             return;
         }
 
+        _ceviriDevamEdiyor = true;
+        _iptalKaynagi = new CancellationTokenSource();
         CeviriDurumunuAyarla(true);
 
         try
@@ -149,10 +176,27 @@ public partial class Form1 : Form
                 kaynakMetin,
                 kaynakDil.Kod,
                 hedefDil.Kod,
-                CancellationToken.None);
+                _iptalKaynagi.Token);
 
             txtCeviri.Text = sonuc;
             lblDurum.Text = "Çeviri tamamlandı.";
+        }
+        catch (OperationCanceledException)
+        {
+            // Kullanici iptali ile zaman asimini ayir
+            if (_iptalKaynagi != null && _iptalKaynagi.IsCancellationRequested)
+            {
+                lblDurum.Text = "Çeviri iptal edildi.";
+            }
+            else
+            {
+                lblDurum.Text = "Çeviri isteği zaman aşımına uğradı.";
+                MessageBox.Show(
+                    "Çeviri servisi zamanında yanıt vermedi. Lütfen tekrar deneyin.",
+                    "Zaman Aşımı",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
         }
         catch (HttpRequestException)
         {
@@ -162,15 +206,6 @@ public partial class Form1 : Form
                 "Bağlantı Hatası",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
-        }
-        catch (TaskCanceledException)
-        {
-            lblDurum.Text = "Çeviri isteği zaman aşımına uğradı.";
-            MessageBox.Show(
-                "Çeviri servisi zamanında yanıt vermedi. Lütfen tekrar deneyin.",
-                "Zaman Aşımı",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
         }
         catch (InvalidOperationException ex)
         {
@@ -192,7 +227,72 @@ public partial class Form1 : Form
         }
         finally
         {
-            CeviriDurumunuAyarla(false);
+            _iptalKaynagi?.Dispose();
+            _iptalKaynagi = null;
+            _ceviriDevamEdiyor = false;
+
+            if (!IsDisposed)
+            {
+                CeviriDurumunuAyarla(false);
+            }
+        }
+    }
+
+    private void btnIptal_Click(object? sender, EventArgs e)
+    {
+        if (_iptalKaynagi != null && !_iptalKaynagi.IsCancellationRequested)
+        {
+            btnIptal.Enabled = false;
+            lblDurum.Text = "Çeviri iptal ediliyor...";
+            _iptalKaynagi.Cancel();
+        }
+    }
+
+    private void btnTemizle_Click(object? sender, EventArgs e)
+    {
+        if (_ceviriDevamEdiyor)
+        {
+            return;
+        }
+
+        txtKaynakMetin.Clear();
+        txtCeviri.Clear();
+        lblDurum.Text = "Hazır.";
+        txtKaynakMetin.Focus();
+    }
+
+    private void btnKopyala_Click(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(txtCeviri.Text))
+        {
+            MessageBox.Show(
+                "Kopyalanacak bir çeviri sonucu bulunmuyor.",
+                "Boş Çeviri",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+            return;
+        }
+
+        Clipboard.SetText(txtCeviri.Text);
+        lblDurum.Text = "Çeviri panoya kopyalandı.";
+    }
+
+    private async void Form1_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Control && e.KeyCode == Keys.Enter)
+        {
+            e.SuppressKeyPress = true;
+            e.Handled = true;
+            await CeviriyiBaslatAsync();
+        }
+    }
+
+    private void Form1_FormClosing(object? sender, FormClosingEventArgs e)
+    {
+        // Form kapanirken devam eden istegi guvenle iptal et
+        if (_iptalKaynagi != null && !_iptalKaynagi.IsCancellationRequested)
+        {
+            _iptalKaynagi.Cancel();
         }
     }
 
